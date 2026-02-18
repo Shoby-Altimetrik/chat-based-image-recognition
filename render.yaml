@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: pdf-image-agent
+    runtime: python
+    plan: starter
+    autoDeploy: true
+    healthCheckPath: /health
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_EXTRACTION_MODEL
+        value: gpt-4o-mini
+      - key: OPENAI_VISION_MODEL
+        value: gpt-4o-mini
+      - key: OPENAI_JUDGE_MODEL
+        value: gpt-4o-mini
+      - key: OPENAI_JUDGE_ENABLED
+        value: "true"
+      - key: OPENAI_DESCRIBE_CONCURRENCY
+        value: "2"
+      - key: PDF_RENDER_DPI
+        value: "300"

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PDF Image Chat</title>
+    <link rel="stylesheet" href="/static/styles.css" />
+  </head>
+  <body>
+    <main>
+      <section class="chat-section">
+        <header>
+          <h1>PDF Image Extractor</h1>
+          <p>Upload PDFs, extract their images, and generate descriptions.</p>
+          <div class="session" id="sessionLabel">Session: not started</div>
+        </header>
+        <form id="uploadForm" class="upload-form">
+          <label class="file-label">
+            <span>Select PDF</span>
+            <input type="file" id="pdfInput" accept="application/pdf" />
+          </label>
+          <button type="submit">Upload PDF</button>
+          <button type="button" id="stopButton" class="stop-button" disabled>Stop Process</button>
+        </form>
+        <div id="processIndicator" class="process-indicator hidden" role="status" aria-live="polite">
+          <div class="spinner" aria-hidden="true"></div>
+          <div id="processText">Processing...</div>
+        </div>
+        <div class="status" id="status"></div>
+        <div class="log-section">
+          <h2>Extraction Log</h2>
+          <ul id="extractionLog" class="extraction-log">
+            <li>No extraction run yet.</li>
+          </ul>
+        </div>
+      </section>
+      <section class="gallery-section">
+        <h2>Extracted Images</h2>
+        <div id="imageGrid" class="image-grid"></div>
+      </section>
+    </main>
+    <div id="imagePreviewModal" class="image-preview-modal hidden" role="dialog" aria-modal="true">
+      <div class="image-preview-content">
+        <button type="button" id="previewCloseButton" class="preview-close" aria-label="Close preview">
+          ×
+        </button>
+        <div id="previewMeta" class="preview-meta"></div>
+        <img id="previewImage" alt="Full resolution preview" />
+      </div>
+    </div>
+    <script src="/static/app.js" type="module"></script>
+  </body>
+</html>
