@@ -39,18 +39,18 @@ Poll job status (replace `<job_id>` from the previous response):
 curl http://localhost:8000/chat/describe/<job_id>
 ```
 
-## Quick Cloud Deploy (Render, single service)
-This repo now includes `render.yaml` for a one-service deploy.
+## Quick Cloud Deploy (Replit, single service)
+This repo now includes `.replit` configured for Replit Deployments.
 
 1. Push this project to GitHub.
-2. In Render, choose **New +** -> **Blueprint** and select the repo.
-3. Render reads `render.yaml` and creates one web service.
-4. Set `OPENAI_API_KEY` in Render environment variables.
-5. Deploy.
+2. In Replit, create a new Repl from the GitHub repo.
+3. Add secret `OPENAI_API_KEY` in Replit **Secrets**.
+4. Click **Deploy** and choose the web deployment option.
+5. Replit will install `requirements.txt` during deploy and run Uvicorn on `$PORT`.
 
 After deploy:
-- Web UI: `https://<your-render-service>.onrender.com/`
-- Health: `https://<your-render-service>.onrender.com/health`
+- Web UI: `https://<your-repl-domain>/`
+- Health: `https://<your-repl-domain>/health`
 - API endpoints are the same paths as local (`/chat/upload`, `/chat/describe`, `/chat/describe/{job_id}`).
 
 Important for this quick path:

@@ -1,0 +1,8 @@
+entrypoint = "app/main.py"
+modules = ["python-3.11"]
+run = "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"
+
+[deployment]
+deploymentTarget = "cloudrun"
+build = ["sh", "-c", "pip install -r requirements.txt"]
+run = ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port $PORT"]
