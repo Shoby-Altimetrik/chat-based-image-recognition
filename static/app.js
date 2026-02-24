@@ -51,7 +51,7 @@ const renderImages = (images = []) => {
   table.className = "image-table";
   const thead = document.createElement("thead");
   const headerRow = document.createElement("tr");
-  ["Image", "Image Description", "Confidence Score"].forEach((label) => {
+  ["Image ID", "Image", "Image Description", "judge_score"].forEach((label) => {
     const th = document.createElement("th");
     th.textContent = label;
     headerRow.appendChild(th);
@@ -86,12 +86,11 @@ const renderImages = (images = []) => {
 
     const score = document.createElement("div");
     score.className = "image-score";
-    score.textContent =
-      image.judge_score === null || image.judge_score === undefined
-        ? "Pending"
-        : `${image.judge_score}/10`;
+    score.textContent = image.judge_score ?? "null";
     scoreNodeById.set(image.id, score);
 
+    const idCell = document.createElement("td");
+    idCell.textContent = image.id;
     const imageCell = document.createElement("td");
     imageCell.appendChild(img);
     const descriptionCell = document.createElement("td");
@@ -100,6 +99,7 @@ const renderImages = (images = []) => {
     const scoreCell = document.createElement("td");
     scoreCell.appendChild(score);
 
+    row.appendChild(idCell);
     row.appendChild(imageCell);
     row.appendChild(descriptionCell);
     row.appendChild(scoreCell);
@@ -142,7 +142,7 @@ const applyDescriptionUpdates = (updates = []) => {
       }
       const scoreNode = scoreNodeById.get(entry.id);
       if (scoreNode) {
-        scoreNode.textContent = nextScore === null ? "Pending" : `${nextScore}/10`;
+        scoreNode.textContent = nextScore ?? "null";
       }
     }
   });

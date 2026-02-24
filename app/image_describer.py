@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import asyncio
 import os
 from typing import List, Optional
 
@@ -11,21 +10,11 @@ from .judge_agent import DEFAULT_JUDGE_MODEL, build_judge_agent, judge_caption_w
 from .models import ImageRecord
 
 DEFAULT_VISION_MODEL = "gpt-4o-mini"
-DEFAULT_CONCURRENCY = 2
 DEFAULT_MAX_DESCRIPTION_LENGTH = 320
 
 
 class ImageDescriptionOutput(BaseModel):
     description: str
-
-
-def _parse_int(value: Optional[str], default: int) -> int:
-    if value is None:
-        return default
-    try:
-        return max(1, int(value))
-    except ValueError:
-        return default
 
 
 def _resolve_max_images(total_images: int) -> int:
@@ -80,12 +69,10 @@ async def _describe_single_image(
     image: ImageRecord,
     index: int,
     logs: List[str],
-    semaphore: asyncio.Semaphore,
 ) -> None:
     description: str
     if image.description:
         description = _clean_description(image.description)
-        image.description = description
         logs.append(f"Image {index + 1}: using existing caption.")
     else:
         user_input = [
@@ -108,13 +95,12 @@ async def _describe_single_image(
             }
         ]
 
-        async with semaphore:
-            logs.append(f"Image {index + 1}: requesting caption via Agents SDK.")
-            try:
-                result = await Runner.run(caption_agent, user_input, max_turns=1)
-            except Exception as exc:  # pragma: no cover - network/model failures
-                logs.append(f"Image {index + 1}: caption generation failed ({exc}).")
-                return
+        logs.append(f"Image {index + 1}: requesting caption via Agents SDK.")
+        try:
+            result = await Runner.run(caption_agent, user_input, max_turns=1)
+        except Exception as exc:  # pragma: no cover - network/model failures
+            logs.append(f"Image {index + 1}: caption generation failed ({exc}).")
+            return
 
         output = result.final_output
         if isinstance(output, ImageDescriptionOutput):
@@ -127,19 +113,18 @@ async def _describe_single_image(
             logs.append(f"Image {index + 1}: caption generation returned empty output.")
             return
 
-        # Publish draft immediately so UI polling can show live progress per image.
-        image.description = description
-        image.judge_score = None
         logs.append(f"Image {index + 1}: draft caption generated.")
 
     if judge_agent is not None:
         logs.append(f"Image {index + 1}: running LLM judge.")
-        async with semaphore:
-            description, judge_score = await judge_caption_with_agent(
-                judge_agent, image, description, index, logs
-            )
-            image.description = description
-            image.judge_score = judge_score
+        description, judge_score = await judge_caption_with_agent(
+            judge_agent, image, description, index, logs
+        )
+        image.description = description
+        image.judge_score = judge_score
+    else:
+        image.description = description
+        image.judge_score = None
 
     logs.append(f"Image {index + 1}: caption finalized.")
 
@@ -159,7 +144,6 @@ async def describe_images_with_llm(images: List[ImageRecord], logs: List[str]) -
     judge_enabled = _parse_bool(os.getenv("OPENAI_JUDGE_ENABLED"), True)
     judge_model = os.getenv("OPENAI_JUDGE_MODEL", DEFAULT_JUDGE_MODEL)
     max_images = _resolve_max_images(len(images))
-    concurrency = _parse_int(os.getenv("OPENAI_DESCRIBE_CONCURRENCY"), DEFAULT_CONCURRENCY)
 
     target_count = max_images
     if target_count < len(images):
@@ -172,17 +156,12 @@ async def describe_images_with_llm(images: List[ImageRecord], logs: List[str]) -
         logs.append(f"LLM judge enabled with model '{judge_model}'.")
     else:
         logs.append("LLM judge disabled (OPENAI_JUDGE_ENABLED=false).")
+    logs.append("Processing images sequentially: caption -> judge -> publish.")
 
     caption_agent = _build_caption_agent(model)
     judge_agent = build_judge_agent(judge_model) if judge_enabled else None
-    semaphore = asyncio.Semaphore(concurrency)
-
-    await asyncio.gather(
-        *(
-            _describe_single_image(caption_agent, judge_agent, images[index], index, logs, semaphore)
-            for index in range(target_count)
-        )
-    )
+    for index in range(target_count):
+        await _describe_single_image(caption_agent, judge_agent, images[index], index, logs)
 
     if target_count < len(images):
         for index in range(target_count, len(images)):

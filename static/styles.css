@@ -175,6 +175,44 @@ header p {
   color: #475569;
 }
 
+.about-section {
+  border: 1px solid #dbe4ef;
+  border-radius: 8px;
+  background: #f8fafc;
+  padding: 10px 12px;
+}
+
+.about-section h2 {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+}
+
+.about-section details {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fff;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+}
+
+.about-section details:last-child {
+  margin-bottom: 0;
+}
+
+.about-section summary {
+  font-weight: 600;
+  cursor: pointer;
+  color: #0f172a;
+}
+
+.about-section ul {
+  margin: 8px 0 0 18px;
+  padding: 0;
+  color: #334155;
+  font-size: 0.88rem;
+  line-height: 1.35;
+}
+
 .log-section h2 {
   margin: 0 0 8px;
   font-size: 1.05rem;

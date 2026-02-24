@@ -57,6 +57,56 @@ Important for this quick path:
 - Session data and running jobs are in-memory only; restarts clear state.
 - Long jobs can be interrupted by service restarts or free-tier sleep behavior.
 
+
+## Container Cloud Deploy (any provider)
+If you prefer a provider that deploys Docker containers (Railway, Fly.io, ECS, Cloud Run, Azure Container Apps), use the included `Dockerfile`.
+
+Build and run locally:
+```bash
+docker build -t chat-based-image-recognition .
+docker run --rm -p 8000:8000 \
+  -e OPENAI_API_KEY="<your_api_key>" \
+  -e OPENAI_VISION_MODEL="gpt-4o-mini" \
+  chat-based-image-recognition
+```
+
+Provider runtime requirements:
+- Set `OPENAI_API_KEY` as a secret env var.
+- Expose the service on `0.0.0.0` and use provider `PORT` (already handled by container command).
+- Route health checks to `/health`.
+
+## Deploy To Google Cloud Run
+One-command deploy script:
+
+```bash
+# one-time auth
+gcloud auth login
+
+# deploy
+PROJECT_ID="<your-gcp-project-id>" \
+REGION="us-central1" \
+SERVICE="pdf-image-agent" \
+OPENAI_API_KEY="<your_api_key>" \
+./scripts/deploy_cloud_run.sh
+```
+
+What the script does:
+- Enables required APIs (`run`, `artifactregistry`, `cloudbuild`, `secretmanager`).
+- Creates Artifact Registry repo `cloud-run-images` in your region (if missing).
+- Stores/updates `OPENAI_API_KEY` in Secret Manager and grants runtime access.
+- Builds container from this repo and deploys it to Cloud Run.
+
+After deploy, it prints:
+- Service URL: `https://...run.app`
+- Health URL: `https://...run.app/health`
+
+Optional overrides:
+- `REPOSITORY`: Artifact Registry repo name (default `cloud-run-images`)
+- `IMAGE`: image name/tag prefix (default `pdf-image-agent`)
+- `ALLOW_UNAUTHENTICATED`: `true` (default) or `false`
+- `OPENAI_VISION_MODEL`: defaults to `gpt-4o-mini`
+- `RUNTIME_SERVICE_ACCOUNT`: service account email if you do not use the default Compute Engine service account
+
 ## Notes
 - Without `OPENAI_API_KEY`, extraction still works and images render, but agent descriptions are skipped.
 - Sessions and extracted images are currently in-memory only.

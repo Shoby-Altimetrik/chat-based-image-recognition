@@ -27,6 +27,34 @@
           <div id="processText">Processing...</div>
         </div>
         <div class="status" id="status"></div>
+        <section class="about-section">
+          <h2>How This Works</h2>
+          <details open>
+            <summary>Solution Architecture</summary>
+            <ul>
+              <li>FastAPI API layer serves UI and processing endpoints.</li>
+              <li>In-memory session store tracks uploaded images and metadata.</li>
+              <li>Background description job store manages long-running caption tasks.</li>
+            </ul>
+          </details>
+          <details>
+            <summary>Agentic Setup</summary>
+            <ul>
+              <li>Extraction agent orchestrates PDF image extraction on upload.</li>
+              <li>Description flow is sequential per image: caption -&gt; judge -&gt; publish.</li>
+              <li>UI polls job status and updates each row by image id.</li>
+            </ul>
+          </details>
+          <details>
+            <summary>Image Extraction Strategy</summary>
+            <ul>
+              <li>Primary mode renders image clip regions from the page for higher fidelity.</li>
+              <li>Rasterized stream fallback is used if image placement rectangles are missing.</li>
+              <li>Full-page render fallback is used when no usable embedded images exist.</li>
+              <li>Quality controls: <code>PDF_IMAGE_DPI</code>, <code>PDF_RENDER_DPI</code>, <code>PDF_MAX_RENDER_PIXELS</code>.</li>
+            </ul>
+          </details>
+        </section>
         <div class="log-section">
           <h2>Extraction Log</h2>
           <ul id="extractionLog" class="extraction-log">
