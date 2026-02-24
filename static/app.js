@@ -2,6 +2,7 @@ const uploadForm = document.getElementById("uploadForm");
 const pdfInput = document.getElementById("pdfInput");
 const imageGrid = document.getElementById("imageGrid");
 const statusEl = document.getElementById("status");
+const uploadMetaEl = document.getElementById("uploadMeta");
 const sessionLabel = document.getElementById("sessionLabel");
 const extractionLog = document.getElementById("extractionLog");
 const processIndicator = document.getElementById("processIndicator");
@@ -27,6 +28,31 @@ let currentUploadController = null;
 let currentDescribeController = null;
 let currentPollController = null;
 const MAX_VISIBLE_LOG_LINES = 300;
+
+const formatBytes = (bytes) => {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB"];
+  let value = bytes;
+  let index = 0;
+  while (value >= 1024 && index < units.length - 1) {
+    value /= 1024;
+    index += 1;
+  }
+  const decimals = value >= 10 || index === 0 ? 0 : 1;
+  return `${value.toFixed(decimals)} ${units[index]}`;
+};
+
+const updateUploadMeta = (uploadData = null) => {
+  if (!uploadMetaEl) return;
+  if (!uploadData) {
+    uploadMetaEl.textContent = "No PDF uploaded yet.";
+    return;
+  }
+  const sizeLabel = formatBytes(uploadData.pdf_size_bytes || 0);
+  uploadMetaEl.textContent =
+    `Uploaded PDF size: ${sizeLabel} | Adaptive DPI profile: ${uploadData.dpi_profile} ` +
+    `(image=${uploadData.image_dpi}, fallback=${uploadData.fallback_dpi})`;
+};
 
 const openImagePreview = (image) => {
   if (!imagePreviewModal || !previewImage || !previewMeta) return;
@@ -225,6 +251,20 @@ const forceStopProcess = () => {
   setUiDisabled(false);
 };
 
+const parseJsonResponse = async (response, context) => {
+  const raw = await response.text();
+  if (!raw || !raw.trim()) {
+    throw new Error(
+      `${context} failed: server returned an empty response. Try again or reduce PDF size/DPI.`,
+    );
+  }
+  try {
+    return JSON.parse(raw);
+  } catch {
+    throw new Error(`${context} failed: server returned invalid JSON.`);
+  }
+};
+
 const uploadPdf = async (file, signal) => {
   const form = new FormData();
   form.append("pdf", file);
@@ -238,12 +278,11 @@ const uploadPdf = async (file, signal) => {
     signal,
   });
 
+  const payload = await parseJsonResponse(response, "Upload");
   if (!response.ok) {
-    const detail = await response.json().catch(() => ({}));
-    throw new Error(detail.detail || `Upload failed: ${response.status}`);
+    throw new Error(payload.detail || `Upload failed: ${response.status}`);
   }
-
-  return response.json();
+  return payload;
 };
 
 const startDescriptionJob = async (id, signal) => {
@@ -254,30 +293,29 @@ const startDescriptionJob = async (id, signal) => {
     signal,
   });
 
+  const payload = await parseJsonResponse(response, "Description start");
   if (!response.ok) {
-    const detail = await response.json().catch(() => ({}));
-    throw new Error(detail.detail || `Description step failed: ${response.status}`);
+    throw new Error(payload.detail || `Description step failed: ${response.status}`);
   }
-
-  return response.json();
+  return payload;
 };
 
 const getDescriptionJobStatus = async (jobId, signal) => {
   const response = await fetch(`/chat/describe/${jobId}`, { signal });
+  const payload = await parseJsonResponse(response, "Description status");
   if (!response.ok) {
-    const detail = await response.json().catch(() => ({}));
-    throw new Error(detail.detail || `Description status failed: ${response.status}`);
+    throw new Error(payload.detail || `Description status failed: ${response.status}`);
   }
-  return response.json();
+  return payload;
 };
 
 const cancelDescriptionJob = async (jobId) => {
   const response = await fetch(`/chat/describe/${jobId}/cancel`, { method: "POST" });
+  const payload = await parseJsonResponse(response, "Cancel");
   if (!response.ok) {
-    const detail = await response.json().catch(() => ({}));
-    throw new Error(detail.detail || `Cancel request failed: ${response.status}`);
+    throw new Error(payload.detail || `Cancel request failed: ${response.status}`);
   }
-  return response.json();
+  return payload;
 };
 
 const POLL_INTERVAL_MS = 500;
@@ -301,6 +339,7 @@ uploadForm.addEventListener("submit", async (event) => {
     const uploadData = await uploadPdf(file, currentUploadController.signal);
     currentUploadController = null;
     updateSession(uploadData.session_id);
+    updateUploadMeta(uploadData);
     renderImages(uploadData.images);
     renderExtractionLog(uploadData.extraction_log || []);
 
@@ -430,5 +469,6 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
+updateUploadMeta(null);
 renderExtractionLog();
 setStatus("Ready. Upload a PDF to begin.");

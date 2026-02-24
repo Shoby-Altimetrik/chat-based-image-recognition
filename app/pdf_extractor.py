@@ -47,6 +47,10 @@ class ExtractedImage:
 class ExtractionResult:
     images: List[ImageRecord]
     logs: List[str] = field(default_factory=list)
+    pdf_size_bytes: int = 0
+    fallback_dpi: int = DEFAULT_RENDER_DPI
+    image_dpi: int = DEFAULT_IMAGE_RENDER_DPI
+    dpi_profile: str = "balanced"
 
 
 def _append_log(logs: List[str], message: str) -> None:
@@ -66,6 +70,30 @@ def _resolve_int_env(name: str, default: int, minimum: int, maximum: int) -> int
 
 def _resolve_render_dpi(name: str, default: int) -> int:
     return _resolve_int_env(name, default, minimum=72, maximum=600)
+
+
+def _resolve_optional_int_env(name: str, minimum: int, maximum: int) -> int | None:
+    raw = os.getenv(name)
+    if raw is None or raw.strip() == "":
+        return None
+    try:
+        parsed = int(raw)
+    except ValueError:
+        return None
+    return max(minimum, min(maximum, parsed))
+
+
+def _adaptive_dpi_from_pdf_size(pdf_size_bytes: int) -> tuple[str, int, int, int]:
+    size_mb = pdf_size_bytes / (1024 * 1024)
+    if size_mb <= 8:
+        return "high", 340, 420, 16_000_000
+    if size_mb <= 30:
+        return "balanced", 300, 350, 12_000_000
+    if size_mb <= 80:
+        return "large", 250, 300, 10_000_000
+    if size_mb <= 160:
+        return "xlarge", 220, 260, 9_000_000
+    return "xxlarge", 180, 220, 8_000_000
 
 
 def _adjusted_dpi_for_budget(rect: fitz.Rect, target_dpi: int, max_pixels: int) -> int:
@@ -91,23 +119,30 @@ def _render_clip_png(page: fitz.Page, rect: fitz.Rect, dpi: int, max_pixels: int
 
 def extract_images(pdf_bytes: bytes) -> ExtractionResult:
     logs: List[str] = []
-    render_dpi = _resolve_render_dpi("PDF_RENDER_DPI", DEFAULT_RENDER_DPI)
-    image_render_dpi = _resolve_render_dpi("PDF_IMAGE_DPI", DEFAULT_IMAGE_RENDER_DPI)
+    pdf_size_bytes = len(pdf_bytes)
+    profile_name, auto_render_dpi, auto_image_dpi, auto_max_pixels = _adaptive_dpi_from_pdf_size(
+        pdf_size_bytes
+    )
+    manual_render_dpi = _resolve_optional_int_env("PDF_RENDER_DPI", minimum=72, maximum=600)
+    manual_image_dpi = _resolve_optional_int_env("PDF_IMAGE_DPI", minimum=72, maximum=600)
+    render_dpi = manual_render_dpi or auto_render_dpi
+    image_render_dpi = manual_image_dpi or auto_image_dpi
+    dpi_profile = profile_name if not (manual_render_dpi or manual_image_dpi) else "manual_override"
     max_render_pixels = _resolve_int_env(
         "PDF_MAX_RENDER_PIXELS",
-        DEFAULT_MAX_RENDER_PIXELS,
+        auto_max_pixels,
         minimum=1_000_000,
         maximum=200_000_000,
     )
-    _append_log(logs, f"Received PDF payload ({len(pdf_bytes)} bytes).")
+    _append_log(logs, f"Received PDF payload ({pdf_size_bytes} bytes).")
     doc = fitz.open(stream=pdf_bytes, filetype="pdf")
     extracted: List[ExtractedImage] = []
     _append_log(logs, f"Opened PDF successfully ({len(doc)} page(s)).")
     _append_log(
         logs,
         (
-            f"Render config: fallback_dpi={render_dpi}, image_dpi={image_render_dpi}, "
-            f"max_pixels={max_render_pixels}."
+            f"Adaptive DPI profile={dpi_profile}; fallback_dpi={render_dpi}, "
+            f"image_dpi={image_render_dpi}, max_pixels={max_render_pixels}."
         ),
     )
 
@@ -241,4 +276,11 @@ def extract_images(pdf_bytes: bytes) -> ExtractionResult:
 
     records = [img.to_record() for img in extracted]
     _append_log(logs, f"Extraction complete: produced {len(records)} image result(s).")
-    return ExtractionResult(images=records, logs=logs)
+    return ExtractionResult(
+        images=records,
+        logs=logs,
+        pdf_size_bytes=pdf_size_bytes,
+        fallback_dpi=render_dpi,
+        image_dpi=image_render_dpi,
+        dpi_profile=dpi_profile,
+    )

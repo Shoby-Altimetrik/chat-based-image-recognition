@@ -10,6 +10,10 @@ class UploadResponse(BaseModel):
     images_extracted: int
     images: List[dict]
     extraction_log: List[str]
+    pdf_size_bytes: int
+    fallback_dpi: int
+    image_dpi: int
+    dpi_profile: str
 
 
 class DescribeRequest(BaseModel):

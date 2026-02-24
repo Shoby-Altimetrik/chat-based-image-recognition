@@ -5,6 +5,7 @@ from typing import Optional
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -15,6 +16,7 @@ from .session_store import SessionStore, store
 
 app = FastAPI(title="PDF Image Chat", version="0.1.0")
 
+app.add_middleware(GZipMiddleware, minimum_size=1024)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -58,6 +60,10 @@ async def upload_pdf(
         images_extracted=len(added),
         images=snapshot["images"],
         extraction_log=extraction.logs,
+        pdf_size_bytes=extraction.pdf_size_bytes,
+        fallback_dpi=extraction.fallback_dpi,
+        image_dpi=extraction.image_dpi,
+        dpi_profile=extraction.dpi_profile,
     )
 
 

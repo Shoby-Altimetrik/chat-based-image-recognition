@@ -175,6 +175,15 @@ header p {
   color: #475569;
 }
 
+.upload-meta {
+  font-size: 0.86rem;
+  color: #334155;
+  background: #f8fafc;
+  border: 1px solid #dbe4ef;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
 .about-section {
   border: 1px solid #dbe4ef;
   border-radius: 8px;
